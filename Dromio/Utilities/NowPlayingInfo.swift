@@ -50,26 +50,30 @@ final class NowPlayingInfo: NowPlayingInfoType {
     /// Set our info gateway to say that the current song is playing at the given time.
     /// - Parameter time: The time (current position within the current song).
     func playing(song: SubsonicSong, at time: TimeInterval) {
-        updateInfo { info in
-            info[.artist] = .string(song.artist ?? "")
-            info[.title] = .string(song.title)
-            info[.duration] = .double(song.duration ?? 60)
-            info[.id] = .string(song.id)
-            info[.time] = .double(time)
-            info[.rate] = .double(1.0)
-        }
+        playingOrPaused(.playing, song: song, at: time)
     }
 
     /// Set our info gateway to say that the current song is paused at the given time.
     /// - Parameter time: The time (current position within the current song).
     func paused(song: SubsonicSong, at time: TimeInterval) {
+        playingOrPaused(.paused, song: song, at: time)
+    }
+
+    /// Enum that supplements our bottleneck routine. Clearer than a mere Bool.
+    private enum PlayingOrPaused {
+        case playing
+        case paused
+    }
+
+    /// Bottleneck for the `playing` and `paused` methods.
+    private func playingOrPaused(_ which: PlayingOrPaused, song: SubsonicSong, at time: TimeInterval) {
         updateInfo { info in
             info[.artist] = .string(song.artist ?? "")
             info[.title] = .string(song.title)
             info[.duration] = .double(song.duration ?? 60)
             info[.id] = .string(song.id)
             info[.time] = .double(time)
-            info[.rate] = .double(0.0)
+            info[.rate] = .double(which == .paused ? 0.0 : 1.0)
         }
     }
 

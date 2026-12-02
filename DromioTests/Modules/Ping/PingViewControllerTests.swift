@@ -47,11 +47,20 @@ struct PingViewControllerTests {
         #expect(processor.thingsReceived == [.launch, .choices])
     }
 
-    @Test("present: sets the labels and buttons as expected", arguments: [true, false])
-    func present(showOffline: Bool) async {
+    @Test(
+        "present: sets the labels and buttons as expected",
+        arguments: [true, false], [true, false]
+    )
+    func present(showOffline: Bool, enable: Bool) async {
         subject.loadViewIfNeeded()
 
-        await subject.present(.init(status: .empty, showOfflineModeButton: showOffline))
+        await subject.present(
+            .init(
+                status: .empty,
+                enablePickDeleteServerButton: enable,
+                showOfflineModeButton: showOffline
+            )
+        )
         #expect(subject.pingingLabel.isHidden)
         #expect(subject.successLabel.isHidden)
         #expect(subject.failureLabel.isHidden)
@@ -64,8 +73,16 @@ struct PingViewControllerTests {
         case false: #expect(subject.offlineModeButton.isHidden)
         }
         #expect(subject.offlineModeButton.isEnabled)
+        #expect(subject.pickServerButton.isEnabled == enable)
+        #expect(subject.deleteServerButton.isEnabled == enable)
 
-        await subject.present(.init(status: .unknown, showOfflineModeButton: showOffline))
+        await subject.present(
+            .init(
+                status: .unknown,
+                enablePickDeleteServerButton: enable,
+                showOfflineModeButton: showOffline
+            )
+        )
         #expect(!subject.pingingLabel.isHidden)
         #expect(subject.successLabel.isHidden)
         #expect(subject.failureLabel.isHidden)
@@ -78,8 +95,16 @@ struct PingViewControllerTests {
         case false: #expect(subject.offlineModeButton.isHidden)
         }
         #expect(subject.offlineModeButton.isEnabled)
+        #expect(subject.pickServerButton.isEnabled == enable)
+        #expect(subject.deleteServerButton.isEnabled == enable)
 
-        await subject.present(.init(status: .success, showOfflineModeButton: showOffline))
+        await subject.present(
+            .init(
+                status: .success,
+                enablePickDeleteServerButton: enable,
+                showOfflineModeButton: showOffline
+            )
+        )
         #expect(!subject.pingingLabel.isHidden)
         #expect(!subject.successLabel.isHidden)
         #expect(subject.failureLabel.isHidden)
@@ -92,8 +117,16 @@ struct PingViewControllerTests {
         case false: #expect(subject.offlineModeButton.isHidden)
         }
         #expect(!subject.offlineModeButton.isEnabled)
+        #expect(subject.pickServerButton.isEnabled == enable)
+        #expect(subject.deleteServerButton.isEnabled == enable)
 
-        await subject.present(.init(status: .failure(message: "oops"), showOfflineModeButton: showOffline))
+        await subject.present(
+            .init(
+                status: .failure(message: "oops"),
+                enablePickDeleteServerButton: enable,
+                showOfflineModeButton: showOffline
+            )
+        )
         #expect(!subject.pingingLabel.isHidden)
         #expect(subject.successLabel.isHidden)
         #expect(!subject.failureLabel.isHidden)
@@ -107,8 +140,16 @@ struct PingViewControllerTests {
         case false: #expect(subject.offlineModeButton.isHidden)
         }
         #expect(subject.offlineModeButton.isEnabled)
+        #expect(subject.pickServerButton.isEnabled == enable)
+        #expect(subject.deleteServerButton.isEnabled == enable)
 
-        await subject.present(.init(status: .choices, showOfflineModeButton: showOffline))
+        await subject.present(
+            .init(
+                status: .choices,
+                enablePickDeleteServerButton: enable,
+                showOfflineModeButton: showOffline
+            )
+        )
         #expect(subject.pingingLabel.isHidden)
         #expect(subject.successLabel.isHidden)
         #expect(subject.failureLabel.isHidden)
@@ -121,19 +162,24 @@ struct PingViewControllerTests {
         case false: #expect(subject.offlineModeButton.isHidden)
         }
         #expect(subject.offlineModeButton.isEnabled)
+        #expect(subject.pickServerButton.isEnabled == enable)
+        #expect(subject.deleteServerButton.isEnabled == enable)
     }
 
     @Test("present: enables the pickFolderButton as expected")
     func presentPickFolderButton() async {
         subject.loadViewIfNeeded()
 
-        await subject.present(.init(status: .empty, enablePickFolderButton: true))
+        await subject.present(.init(status: .empty, folders: [.init(id: 1, name: "ho"), .init(id: 2, name: "ha")]))
         #expect(!subject.pickFolderButton.isEnabled)
 
-        await subject.present(.init(status: .choices, enablePickFolderButton: false))
+        await subject.present(.init(status: .choices, folders: []))
         #expect(!subject.pickFolderButton.isEnabled)
 
-        await subject.present(.init(status: .choices, enablePickFolderButton: true))
+        await subject.present(.init(status: .choices, folders: [.init(id: 1, name: "ho")]))
+        #expect(!subject.pickFolderButton.isEnabled)
+
+        await subject.present(.init(status: .choices, folders: [.init(id: 1, name: "ho"), .init(id: 2, name: "ha")]))
         #expect(subject.pickFolderButton.isEnabled)
     }
 

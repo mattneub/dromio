@@ -35,7 +35,7 @@ import Foundation
         return urlToReturn
     }
 
-    func progress(id: String, fraction: Double?) {
+    func doProgress(id: String, fraction: Double?) {
         methodsCalled.append(#function)
         self.id = id
         self.fraction = fraction

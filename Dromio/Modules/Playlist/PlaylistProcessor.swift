@@ -69,7 +69,8 @@ final class PlaylistProcessor: Processor {
             }
         case .initialData:
             try? await configureSongs()
-            services.currentPlaylist.setList(state.songs) // they must always be in sync, and we may have just filtered the list
+            services.currentPlaylist.setList(state.songs)
+            // they must always be in sync, and we may have just filtered the list
             await checkForResumability()
             await presenter?.present(state)
             setUpPipelines()
@@ -150,20 +151,18 @@ final class PlaylistProcessor: Processor {
         } else if let url = try? await services.requestMaker.stream(songId: song.id) {
             services.player.play(url: url, song: song)
         }
-        let operation = services.backgroundTaskOperationMaker.make { @MainActor [weak self] in
+        let operation = services.backgroundTaskOperationMaker.make { [weak self] in
             _ = try await services.download.download(song: song) // if already downloaded, no harm done
             await self?.markDownloaded(song: song)
-            return ()
         }
         try await operation.start()
         // remainder, download and queue
         while !sequence.isEmpty {
             let song = sequence.removeFirst()
-            let operation = services.backgroundTaskOperationMaker.make { @MainActor [weak self] in
+            let operation = services.backgroundTaskOperationMaker.make { [weak self] in
                 let url = try await services.download.download(song: song)
-                services.player.playNext(url: url, song: song)
+                await services.player.playNext(url: url, song: song)
                 await self?.markDownloaded(song: song)
-                return ()
             }
             try await operation.start()
         }

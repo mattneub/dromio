@@ -33,7 +33,9 @@ final class AlbumProcessor: Processor {
                 state.animateSpinner = false
                 await presenter?.present(state)
             } catch {
-                logger.info("\(error.localizedDescription, privacy: .public)")
+                unlessTesting {
+                    logger.info("\(error.localizedDescription, privacy: .public)")
+                }
                 state.animateSpinner = false
                 await presenter?.present(state)
             }

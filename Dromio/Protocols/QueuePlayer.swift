@@ -10,12 +10,12 @@ protocol QueuePlayerType: AnyObject {
     func insert(_: AVPlayerItem, after: AVPlayerItem?)
     func currentTime() -> CMTime
     var rate: Float { get set }
-    func addPeriodicTimeObserver(
-        forInterval interval: CMTime,
-        queue: dispatch_queue_t?,
-        using block: @escaping @Sendable (CMTime) -> Void
-    ) -> Any
-    func removeTimeObserver(_ observer: Any)
+//    func addPeriodicTimeObserver(
+//        forInterval interval: CMTime,
+//        queue: dispatch_queue_t?,
+//        using block: @escaping @Sendable (CMTime) -> Void
+//    ) -> Any
+//    func removeTimeObserver(_ observer: Any)
     func seek(
         to: CMTime,
         toleranceBefore: CMTime,

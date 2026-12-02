@@ -24,7 +24,7 @@ struct DownloadDelegateTests {
         subject.urlSession(Self.session, didCreateTask: task)
         task.doProgress(0.5)
         await #while(networker.methodsCalled.isEmpty)
-        #expect(networker.methodsCalled.contains("progress(id:fraction:)"))
+        #expect(networker.methodsCalled.contains("doProgress(id:fraction:)"))
         #expect(networker.id == "1")
         #expect(networker.fraction == 0.5)
     }

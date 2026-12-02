@@ -14,12 +14,12 @@ final class AlbumsViewController: UITableViewController, ReceiverPresenter {
 
     let activity = UIActivityIndicatorView(style: .large).applying { activity in
         activity.color = .label
-        activity.backgroundColor = UIColor(dynamicProvider: { traits in
+        activity.backgroundColor = UIColor { traits in
             switch traits.userInterfaceStyle {
             case .light: UIColor.label.resolvedColor(with: .init(userInterfaceStyle: .dark))
             default: UIColor.label.resolvedColor(with: .init(userInterfaceStyle: .light))
             }
-        })
+        }
         activity.translatesAutoresizingMaskIntoConstraints = false
         activity.widthAnchor.constraint(equalToConstant: 100).isActive = true
         activity.heightAnchor.constraint(equalToConstant: 100).isActive = true
@@ -34,7 +34,12 @@ final class AlbumsViewController: UITableViewController, ReceiverPresenter {
         activity.centerXAnchor.constraint(equalTo: tableView.frameLayoutGuide.centerXAnchor).isActive = true
         activity.centerYAnchor.constraint(equalTo: tableView.frameLayoutGuide.centerYAnchor).isActive = true
         searchConfigurator.configure(viewController: self, updater: dataSourceDelegate)
-        let item = UIBarButtonItem(title: nil, image: UIImage(systemName: "list.bullet"), target: self, action: #selector(showPlaylist))
+        let item = UIBarButtonItem(
+            title: nil,
+            image: UIImage(systemName: "list.bullet"),
+            target: self,
+            action: #selector(showPlaylist)
+        )
         navigationItem.rightBarButtonItem = item
         tableView.estimatedRowHeight = 68
         tableView.sectionIndexColor = .systemRed
@@ -162,7 +167,7 @@ final class AlbumsViewController: UITableViewController, ReceiverPresenter {
         }
     }
 
-    isolated
+    @MainActor
     deinit {
         unlessTesting {
             logger.info("farewell from albums")

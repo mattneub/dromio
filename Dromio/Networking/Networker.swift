@@ -12,20 +12,20 @@ protocol NetworkerType: Sendable, Observable {
     func clear() async
     func performRequest(url: URL) async throws -> Data
     func performDownloadRequest(url: URL) async throws -> URL
-    func progress(id: String, fraction: Double?)
+    func doProgress(id: String, fraction: Double?)
     var progress: (id: String, fraction: Double?) { get }
 }
 
 /// Class embodying all _actual_ networking activity vis-a-vis the Navidrome server. In general,
 /// only the RequestMaker should have reason to talk to the Networker; in a sense, the RequestMaker
 /// is the public face of the Networker. However, the `clear` method is more public than that, because
-/// anyone might have reason to tell the Networking to stop whatever it's doing.
+/// anyone might have reason to tell the Networker to stop whatever it's doing.
 @Observable final class Networker: NetworkerType {
     /// The URLSession set by `init`.
     let session: any URLSessionType
 
     /// Publisher of progress in our download task when calling `performDownloadRequest`.
-    /// Who has ears to hear, let him hear.
+    /// (See DownloadDelegate.) Who has ears to hear, let him hear.
     var progress: (id: String, fraction: Double?) = (id: "-1", fraction: nil)
 
     /// Initializer.
@@ -74,9 +74,13 @@ protocol NetworkerType: Sendable, Observable {
         // system times us out before the download completes, cancel the download in good order.
         let operation = services.backgroundTaskOperationMaker.make { [weak self] in
             guard let self else { fatalError("oop") }
-            await logger.info("download started")
+            try? await unlessTesting {
+                await logger.info("download started")
+            }
             let (url, response) = try await self.session.download(for: request, delegate: DownloadDelegate())
-            await logger.info("download finished")
+            try? await unlessTesting {
+                await logger.info("download finished")
+            }
             return (url, response)
         } cleanup: { [weak self] in
             guard let self else { return }
@@ -104,7 +108,7 @@ protocol NetworkerType: Sendable, Observable {
     /// - Parameters:
     ///   - id: The `id` of the song we are downloading.
     ///   - fraction: The percentage of progress, as a fraction of 1.
-    func progress(id: String, fraction: Double?) {
+    func doProgress(id: String, fraction: Double?) {
         let pair = (id: id, fraction: fraction)
         self.progress = pair
     }

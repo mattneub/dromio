@@ -28,7 +28,6 @@ actor Download: DownloadType {
     /// The directory where downloads are stored.
     func downloadsDirectory() -> URL { .cachesDirectory }
 
-    
     /// Download the requested song.
     /// - Parameter song: The song to be downloaded.
     /// - Returns: The URL where the downloaded song is stored in the downloads directory.

@@ -42,7 +42,7 @@ protocol RemoteCommandCenterType: AnyObject, Sendable {
     var changePlaybackPosition: any RemoteCommandType { get }
 }
 
-/// Extension where we make the MPRemoteCommandCenter adopt our protocol.
+/// Extension where the MPRemoteCommandCenter adopts our protocol.
 extension MPRemoteCommandCenter: RemoteCommandCenterType, @retroactive @unchecked Sendable {
     var pause: any RemoteCommandType { pauseCommand }
     var play: any RemoteCommandType { playCommand }

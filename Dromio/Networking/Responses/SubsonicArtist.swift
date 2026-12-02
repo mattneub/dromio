@@ -2,7 +2,7 @@ import Foundation
 
 /// Type of the array element of the ArtistIndex.
 /// Serves as data for the actual app.
-struct SubsonicArtist: Codable, Equatable, Sendable {
+struct SubsonicArtist: Codable, Equatable {
     let id: String
     let name: String
     let albumCount: Int?

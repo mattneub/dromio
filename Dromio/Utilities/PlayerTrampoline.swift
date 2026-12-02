@@ -24,7 +24,9 @@ final class PlayerTrampoline: NSObject, PlayerTrampolineType {
 
     /// Response to the remote command center saying "play".
     @objc func doPlay(_ event: any RemoteCommandEventType) -> MPRemoteCommandHandlerStatus {
-        logger.info("doPlay")
+        unlessTesting {
+            logger.info("doPlay")
+        }
         Task.immediate {
             await player?.doPlay(updateOnly: false)
         }
@@ -33,7 +35,9 @@ final class PlayerTrampoline: NSObject, PlayerTrampolineType {
 
     /// Response to the remote command center saying "pause".
     @objc func doPause(_ event: any RemoteCommandEventType) -> MPRemoteCommandHandlerStatus {
-        logger.info("doPause")
+        unlessTesting {
+            logger.info("doPause")
+        }
         Task.immediate {
             await player?.doPause()
         }
@@ -42,7 +46,9 @@ final class PlayerTrampoline: NSObject, PlayerTrampolineType {
 
     /// Response to the remote command center saying "skipBack".
     @objc func doSkipBack(_ event: any RemoteCommandEventType) -> MPRemoteCommandHandlerStatus {
-        logger.info("doSkipBack")
+        unlessTesting {
+            logger.info("doSkipBack")
+        }
         guard let event = event as? any SkipIntervalCommandEventType else {
             return .commandFailed
         }
@@ -55,7 +61,9 @@ final class PlayerTrampoline: NSObject, PlayerTrampolineType {
 
     /// Response to the remote command center saying "skipForward".
     @objc func doSkipForward(_ event: any RemoteCommandEventType) -> MPRemoteCommandHandlerStatus {
-        logger.info("doSkipForward")
+        unlessTesting {
+            logger.info("doSkipForward")
+        }
         guard let event = event as? any SkipIntervalCommandEventType else {
             return .commandFailed
         }

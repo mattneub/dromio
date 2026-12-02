@@ -95,7 +95,7 @@ final class PlaylistDataSourceDelegate: NSObject, DataSourceDelegate, Receiver, 
             contentView.thermometer.isHidden = song.downloaded
         }
         var backgroundConfiguration = UIBackgroundConfiguration.listCell()
-        backgroundConfiguration.backgroundColorTransformer = UIConfigurationColorTransformer { [weak cell] color in
+        backgroundConfiguration.backgroundColorTransformer = .init { [weak cell] _ in
             guard let cell else { return .background }
             if cell.isSelected || cell.isHighlighted {
                 return .systemGray3
@@ -124,7 +124,7 @@ final class PlaylistDataSourceDelegate: NSObject, DataSourceDelegate, Receiver, 
         snapshot.deleteAllItems() // despite the name, this deletes the section too
         snapshot.appendSections(["Dummy"])
         snapshot.appendItems(data.map {$0.id})
-        // an `id` _was_ change, otherwise we wouldn't be here; animate that change
+        // an `id` _was_ changed, otherwise we wouldn't be here; animate that change
         datasource.defaultRowAnimation = .fade
         await datasource.apply(snapshot, animatingDifferences: unlessTesting(true))
     }
@@ -145,7 +145,9 @@ final class PlaylistDataSourceDelegate: NSObject, DataSourceDelegate, Receiver, 
         _ tableView: UITableView,
         trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
     ) -> UISwipeActionsConfiguration? {
-        let deleteAction = UIContextualAction(style: .destructive, title: nil) { [weak self] action, view, completion in
+        let deleteAction = UIContextualAction(
+            style: .destructive, title: nil
+        ) { [weak self] action, view, completion in
             Task.immediate {
                 await self?.processor?.receive(.delete(indexPath.row))
                 completion(true)

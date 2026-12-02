@@ -26,13 +26,13 @@ struct NetworkerTests {
     @Test("clear: resets the fraction of the progress publisher if it is less than 1")
     func clear() async {
         do {
-            subject.progress(id: "-1", fraction: 1)
+            subject.doProgress(id: "-1", fraction: 1)
             await subject.clear()
             #expect(subject.progress.fraction == 1)
             #expect(subject.progress.id == "-1")
         }
         do {
-            subject.progress(id: "-1", fraction: 0.9)
+            subject.doProgress(id: "-1", fraction: 0.9)
             await subject.clear()
             #expect(subject.progress.fraction == 0)
             #expect(subject.progress.id == "-1")
@@ -150,8 +150,8 @@ struct NetworkerTests {
         #expect(try operatedOnBackgroundTask() == 1)
     }
 
-    @Test("progress: assigns value to published progress")
-    func progress() async throws {
+    @Test("doProgress: assigns value to published progress")
+    func doProgress() async throws {
         let observations = Observations {
             return subject.progress
         }
@@ -161,7 +161,7 @@ struct NetworkerTests {
                 result = value
             }
         }
-        subject.progress(id: "1", fraction: 0.5)
+        subject.doProgress(id: "1", fraction: 0.5)
         await #while(result == nil)
         #expect(result?.id == "1")
         #expect(result?.fraction == 0.5)

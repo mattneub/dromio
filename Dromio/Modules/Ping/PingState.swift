@@ -3,8 +3,8 @@
 struct PingState: Equatable {
     var status: PingStatus = .empty
 
-    var enablePickFolderButton = false
-
+    var enablePickFolderButton: Bool { folders.count > 1 }
+    var enablePickDeleteServerButton = false
     var showOfflineModeButton = false
 
     var folders = [SubsonicFolder]()

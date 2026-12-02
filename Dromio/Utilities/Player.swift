@@ -4,7 +4,7 @@ import MediaPlayer
 import os.log
 
 /// Protocol expressing the public face of our Player class.
-protocol PlayerType: Observable {
+protocol PlayerType: Observable, Sendable {
     var currentSongIdPublisher: String? { get }
     var playerStatePublisher: Player.PlayerState { get }
     func play(url: URL, song: SubsonicSong)
@@ -23,9 +23,7 @@ extension PlayerType {
     }
 }
 
-/// Class that handles playing songs.
-///
-/// This is far and away the most complex single type
+/// Class that handles playing songs. This is far and away the most complex single type
 /// in the app; it has many kinds of work to do, because it must respond to the user
 /// asking to play a sequence, asking to play / pause in the app, and asking to play / pause
 /// in the remove command center, and it must update the now playing info center and manage
@@ -47,27 +45,18 @@ extension PlayerType {
     /// Actor who talks to the audio session for us. Set in the initializer.
     let audioSessionActor: any AudioSessionActorType
 
-    /// Observation of the queue player's current item, so we are notified when it changes.
-    private var queuePlayerCurrentItemObservation: NSKeyValueObservation?
+    /// Task that loops forever, observing the player's current item.
+    private var currentItemObservationTask: Task<Void, Never>?
 
-    /// Observation of the queue player's rate, so we are notified when it changes. We need this
-    /// for the edge case where the user removes an earphones route while we are playing. The
-    /// docs specifically call this out: "To observe this player behavior," [i.e. the user disconnects headphones],
-    /// "key-value observe the player’s rate property so that you can update your user interface
-    /// as the player pauses playback.
-    private var queuePlayerRateObservation: NSKeyValueObservation?
+    /// Task that loops forever, observing the player's rate.
+    private var rateObservationTask: Task<Void, Never>?
 
-    /// Observation of the audio session interruption notification, so we are notified when interruption
-    /// starts or ends.
-    private var interruptionObservation: any NSObjectProtocol?
-
-    /// Observation of the audio session resumption notification, so we are notified when
-    /// interruption ends.
-    private var resumptionObservation: any NSObjectProtocol?
+    /// Task that loops forever, observing resumption notifications.
+    private var resumptionObservationTask: Task<Void, Never>?
 
     /// Observation of the player periodically while it has items. We are currently not using this,
     /// and with luck we will not have to use it.
-    private var periodicObservation: Any?
+    // private var periodicObservation: Any?
 
     /// Public publisher of the current item. Who has ears to hear, let him hear.
     var currentSongIdPublisher: String?
@@ -110,49 +99,66 @@ extension PlayerType {
         commandCenter.skipForward.setInterval(30)
         commandCenter.changePlaybackPosition.isEnabled = false
         // prepare our various observations
-        queuePlayerCurrentItemObservation = (player as? AVPlayer)?.observe(\.currentItem, options: [.new]) { [weak self] _, item in
-            Task.immediate {
-                await logger.info("current item change: \(String(describing: item.newValue), privacy: .public)")
-                await self?.adjustNowPlayingItemToCurrentItem()
+        createObservations()
+    }
+
+    @MainActor
+    deinit {
+        currentItemObservationTask?.cancel()
+        rateObservationTask?.cancel()
+        resumptionObservationTask?.cancel()
+        let commandCenter = commandCenterProvider()
+        commandCenter.play.removeTarget(nil) // remove all
+        commandCenter.pause.removeTarget(nil) // remove all
+        commandCenter.skipForward.removeTarget(nil) // remove all
+        commandCenter.skipBack.removeTarget(nil) // remove all
+    }
+
+    /// Called during initialization, to configure our player observations.
+    private func createObservations() {
+        let currentItemObservation = Observations { [weak self] in
+            (self?.player as? AVPlayer)?.currentItem
+        }
+        currentItemObservationTask = Task.immediate { [weak self] in
+            for await item in currentItemObservation {
+                guard let self else { break }
+                unlessTesting {
+                    logger.info("current item change: \(String(describing: item), privacy: .public)")
+                }
+                await adjustNowPlayingItemToCurrentItem()
             }
         }
-        queuePlayerRateObservation = (player as? AVPlayer)?.observe(\.rate, options: [.new]) { [weak self] _, item in
-            Task.immediate {
-                await logger.info("rate change: \(String(describing: item.newValue), privacy: .public)")
-                await self?.adjustNowPlayingItemToCurrentItem()
+        let rateObservation = Observations { [weak self] in
+            (self?.player as? AVPlayer)?.rate
+        }
+        rateObservationTask = Task.immediate { [weak self] in
+            for await rate in rateObservation {
+                guard let self else { break }
+                unlessTesting {
+                    logger.info("rate change: \(String(describing: rate), privacy: .public)")
+                }
+                await adjustNowPlayingItemToCurrentItem()
             }
         }
-        // adopt new resumption notification; I would have preferred to use the MainActorMessage,
-        // but discovered I couldn't make one to post it in the test (and it doesn't auto-convert)
-        resumptionObservation = NotificationCenter.default.addObserver(
-            forName: AVAudioSession.resumptionRecommendationNotification, object: nil, queue: .main
-        ) { [weak self] notification in
-            MainActor.assumeIsolated { // I said `.main`
+        // I would have preferred to use the MainActorMessage, but discovered I couldn't make one
+        // to post it in the test (and it doesn't auto-convert)
+        resumptionObservationTask = Task.immediate { [weak self] in
+            let name = AVAudioSession.resumptionRecommendationNotification
+            for await _ in NotificationCenter.default.notifications(named: name) {
                 unlessTesting {
                     logger.info("interruption ended")
                 }
                 if self?.player.rate == 0 {
                     // "prime the pump" by activating session, signalling info center
-                    Task.immediate {
-                        unlessTesting {
-                            logger.info("priming the pump")
-                        }
-                        await self?.doPlay(updateOnly: false)
-                        await self?.doPause()
+                    unlessTesting {
+                        logger.info("priming the pump")
                     }
+                    await self?.doPlay(updateOnly: false)
+                    await self?.doPause()
                 }
             }
         }
-    }
 
-    deinit {
-        Task.immediate { @MainActor [commandCenterProvider] in // capture is crucial
-            let commandCenter = commandCenterProvider()
-            commandCenter.play.removeTarget(nil) // remove all
-            commandCenter.pause.removeTarget(nil) // remove all
-            commandCenter.skipForward.removeTarget(nil) // remove all
-            commandCenter.skipBack.removeTarget(nil) // remove all
-        }
     }
 
     /// Called by observations, when the player's current item or rate changes.
@@ -202,13 +208,15 @@ extension PlayerType {
     ///   - seconds: The position, in seconds, at which to begin playing. If nil, we
     ///   simply start playing.
     func play(url: URL, song: SubsonicSong, seconds: Double?) {
-        removePeriodicObservation()
+        // removePeriodicObservation()
         player.pause()
         services.nowPlayingInfo.clear()
         player.removeAllItems()
         player.insert(AVPlayerItem(url: url), after: nil)
         player.actionAtItemEnd = .advance
-        logger.info("playing! \(url, privacy: .public)")
+        unlessTesting {
+            logger.info("playing! \(url, privacy: .public)")
+        }
         knownSongs[song.id] = song // order matters
         Task.immediate { @MainActor in
             if let seconds {
@@ -244,9 +252,11 @@ extension PlayerType {
         }
         _ = try? await audioSessionActor.activate(options: [])
         if player.rate == 0 && !updateOnly {
-            logger.info("telling player to play")
+            unlessTesting {
+                logger.info("telling player to play")
+            }
             player.play()
-            configurePeriodicObservation()
+            // configurePeriodicObservation()
         }
         if let song = currentSong {
             if player.rate == 0 {
@@ -287,7 +297,7 @@ extension PlayerType {
     /// remove our info from the now playing info center, deactivate the session, notify that
     /// there is now no current song.
     func clear() async {
-        removePeriodicObservation()
+        // removePeriodicObservation()
         player.pause()
         player.removeAllItems()
         knownSongs.removeAll()
@@ -337,6 +347,7 @@ extension PlayerType {
  the now playing info just goes bonkers, so it seems like it might be necessary. Just in case,
  I am sequestering them in this extension and putting them behind a sort of feature flag.
  */
+/*
 extension Player {
     static var usePeriodicObservation = false
 
@@ -368,3 +379,4 @@ extension Player {
         self.periodicObservation = nil
     }
 }
+ */

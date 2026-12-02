@@ -20,8 +20,7 @@ extension PersistenceType {
 }
 
 /// Struct that implements persistence. There are two kinds; we can save something into
-/// UserDefaults, or we can save something into the keychain. In reality we save only two
-/// things: the current playlist, and the list of servers. When we save/fetch a server,
+/// UserDefaults, or we can save something into the keychain. When we save/fetch a server,
 /// its password is replaced by a dummy and the real password lives in the keychain.
 struct Persistence: PersistenceType {
     static var defaults: any UserDefaultsType = UserDefaults.standard

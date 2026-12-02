@@ -19,13 +19,19 @@ final class PingProcessor: Processor {
     /// slot in a mock here for testing.
     var offlineAllower: any PingOfflineAllowerType = PingOfflineAllower()
 
+    /// Object containing logic for whether pick/delete server is possible. It's a var so we can
+    /// slot in a mock here for testing.
+    var pickDeleteServerEnabler: any PingPickDeleteServerEnablerType = PingPickDeleteServerEnabler()
+
     func receive(_ action: PingAction) async {
         switch action {
         case .choices:
             state.showOfflineModeButton = await offlineAllower.canShowOfflineModeButton()
+            state.enablePickDeleteServerButton = pickDeleteServerEnabler.enablePickDeleteServer() // probably otiose
             state.status = .choices
             await presenter?.present(state)
             await services.player.clear()
+            // no need for more, because processor never goes out of existence, state is maintained
         case .deleteServer:
             await deleteServer()
         case .doPing(let folderId):
@@ -72,12 +78,12 @@ final class PingProcessor: Processor {
                 throw NetworkerError.message("User needs stream and download privileges.")
             }
             userHasJukeboxRole = user.jukeboxRole && user.adminRole
-            state.folders = try await services.requestMaker.getFolders() // older versions return one folder with id 1
-            let currentFolder: SubsonicFolder? = state.folders.first(where: { $0.id == restrictedFolder })
-            let multipleFolders = state.folders.count > 1
-            services.persistence.save(currentFolder: currentFolder, suppressName: !multipleFolders)
+            // deal with possibility of multiple folders; this is the only time we have to do this
+            let folders = try await services.requestMaker.getFolders() // older versions return one folder with id 1
+            let currentFolder = folders.first(where: { $0.id == restrictedFolder }) // can be nil
+            services.persistence.save(currentFolder: currentFolder, suppressName: folders.count <= 1)
             state.status = .success
-            state.enablePickFolderButton = multipleFolders
+            state.folders = folders
             await presenter?.present(state)
             await Task.yield()
             try? await unlessTesting {
@@ -86,9 +92,11 @@ final class PingProcessor: Processor {
             coordinator?.showAlbums()
         } catch NetworkerError.message(let message) {
             state.status = .failure(message: message)
+            state.enablePickDeleteServerButton = pickDeleteServerEnabler.enablePickDeleteServer()
             await presenter?.present(state)
         } catch {
             state.status = .failure(message: error.localizedDescription)
+            state.enablePickDeleteServerButton = pickDeleteServerEnabler.enablePickDeleteServer()
             await presenter?.present(state)
         }
     }
@@ -96,11 +104,7 @@ final class PingProcessor: Processor {
     /// Utility saying what to do when we receive `.deleteServer`.
     private func deleteServer() async {
         guard var servers = try? services.persistence.loadServers() else { return }
-        guard servers.count > 0 else {
-            coordinator?.showAlert(title: "Nothing to delete.", message: "Tap Enter Server Info if you want to add a server.")
-            return
-        }
-
+        assert(servers.count > 0) // or we wouldn't be here
         guard let serverId = await coordinator?.showActionSheet(
             title: "Pick a server to delete:",
             options: servers.map { $0.id }
@@ -111,12 +115,12 @@ final class PingProcessor: Processor {
         let index = servers.firstIndex(where: { $0.id == serverId }) ?? 0
         servers.remove(at: index)
         try? services.persistence.save(servers: servers)
-
-        if index == 0 {
+        if index == 0 { // user deleted the current server, so there are no folders now
             services.persistence.save(currentFolder: nil)
-            state.enablePickFolderButton = false
-            await presenter?.present(state)
+            state.folders = []
         }
+        state.enablePickDeleteServerButton = pickDeleteServerEnabler.enablePickDeleteServer()
+        await presenter?.present(state)
         // and stop; user cannot proceed without explicitly picking a server or folder
     }
 
@@ -148,11 +152,7 @@ final class PingProcessor: Processor {
     /// Utility saying what to do when we receive `.pickServer`.
     private func pickServer() async {
         guard var servers = try? services.persistence.loadServers() else { return }
-        guard servers.count > 0 else {
-            coordinator?.showAlert(title: "No server to choose.", message: "Tap Enter Server Info if you want to add a server.")
-            return
-        }
-
+        assert(servers.count > 0) // or we wouldn't be here
         guard let serverId = await coordinator?.showActionSheet(
             title: "Pick a server to use:",
             options: servers.map { $0.id }

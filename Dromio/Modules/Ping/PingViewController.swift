@@ -91,6 +91,8 @@ class PingViewController: UIViewController, ReceiverPresenter {
             pickFolderButton.isHidden = false
         }
         pickFolderButton.isEnabled = state.enablePickFolderButton && state.status == .choices
+        pickServerButton.isEnabled = state.enablePickDeleteServerButton
+        deleteServerButton.isEnabled = state.enablePickDeleteServerButton
         offlineModeButton.isHidden = !state.showOfflineModeButton
         offlineModeButton.isEnabled = state.status != .success // no taps during transition
     }

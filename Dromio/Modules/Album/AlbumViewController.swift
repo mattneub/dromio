@@ -5,7 +5,8 @@ import SwiftUI
 /// View controller that displays a list of all songs in an album.
 final class AlbumViewController: UITableViewController, ReceiverPresenter {
     /// Data source and delegate object.
-    lazy var dataSourceDelegate: (any DataSourceDelegateSearcher<AlbumAction, AlbumState, Void>) = AlbumDataSourceDelegate(tableView: tableView)
+    typealias SrcType = any DataSourceDelegateSearcher<AlbumAction, AlbumState, Void>
+    lazy var dataSourceDelegate: SrcType = AlbumDataSourceDelegate(tableView: tableView)
 
     /// Helper object containing boilerplate for setting up search field.
     lazy var searchConfigurator: SearchConfigurator = SearchConfigurator()
@@ -15,12 +16,12 @@ final class AlbumViewController: UITableViewController, ReceiverPresenter {
 
     let activity = UIActivityIndicatorView(style: .large).applying { activity in
         activity.color = .label
-        activity.backgroundColor = UIColor(dynamicProvider: { traits in
+        activity.backgroundColor = UIColor { traits in
             switch traits.userInterfaceStyle {
             case .light: UIColor.label.resolvedColor(with: .init(userInterfaceStyle: .dark))
             default: UIColor.label.resolvedColor(with: .init(userInterfaceStyle: .light))
             }
-        })
+        }
         activity.translatesAutoresizingMaskIntoConstraints = false
         activity.widthAnchor.constraint(equalToConstant: 100).isActive = true
         activity.heightAnchor.constraint(equalToConstant: 100).isActive = true
@@ -34,7 +35,12 @@ final class AlbumViewController: UITableViewController, ReceiverPresenter {
         view.addSubview(activity)
         activity.centerXAnchor.constraint(equalTo: tableView.frameLayoutGuide.centerXAnchor).isActive = true
         activity.centerYAnchor.constraint(equalTo: tableView.frameLayoutGuide.centerYAnchor).isActive = true
-        let item = UIBarButtonItem(title: nil, image: UIImage(systemName: "list.bullet"), target: self, action: #selector(showPlaylist))
+        let item = UIBarButtonItem(
+            title: nil,
+            image: UIImage(systemName: "list.bullet"),
+            target: self,
+            action: #selector(showPlaylist)
+        )
         item.isSymbolAnimationEnabled = true
         navigationItem.rightBarButtonItem = item
         searchConfigurator.configure(viewController: self, updater: dataSourceDelegate)
@@ -128,7 +134,7 @@ final class AlbumViewController: UITableViewController, ReceiverPresenter {
         }
     }
 
-    isolated
+    @MainActor
     deinit {
         unlessTesting {
             logger.info("farewell from album")

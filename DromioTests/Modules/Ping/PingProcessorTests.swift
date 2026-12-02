@@ -14,6 +14,7 @@ struct PingProcessorTests {
     let haptic = MockHaptic()
     let player = MockPlayer()
     let allower = MockPingOfflineAllower()
+    let enabler = MockPingPickDeleteServerEnabler()
 
     init() {
         services.requestMaker = requestMaker
@@ -28,29 +29,26 @@ struct PingProcessorTests {
         requestMaker.user = .init(adminRole: true, scrobblingEnabled: false, downloadRole: true, streamRole: true, jukeboxRole: true)
         subject.cycler = MockCycler(processor: subject)
         subject.offlineAllower = allower
+        subject.pickDeleteServerEnabler = enabler
     }
 
     @Test(
-        "receive choices: checks offline visibility, sets the status to choices, clears the player",
-        arguments: [true, false]
+        "receive choices: checks offline visibility, sets the status to choices, enables, clears the player",
+        arguments: [true, false], [true, false]
     )
-    func receiveChoices(allow: Bool) async {
+    func receiveChoices(allow: Bool, enable: Bool) async {
         allower.boolToReturn = allow
+        enabler.boolToReturn = enable
         await subject.receive(.choices)
         #expect(presenter.statePresented?.status == .choices)
+        #expect(allower.methodsCalled == ["canShowOfflineModeButton()"])
         #expect(presenter.statePresented?.showOfflineModeButton == allow)
+        #expect(enabler.methodsCalled == ["enablePickDeleteServer()"])
+        #expect(presenter.statePresented?.enablePickDeleteServerButton == enable)
         #expect(player.methodsCalled == ["clear()"])
     }
 
-    @Test("receive deleteServer: if no servers, calls coordinator showAlert")
-    func receiveDeleteServerNoServers() async {
-        await subject.receive(.deleteServer)
-        #expect(coordinator.methodsCalled.last == "showAlert(title:message:)")
-        #expect(coordinator.title == "Nothing to delete.")
-        #expect(coordinator.message == "Tap Enter Server Info if you want to add a server.")
-    }
-
-    @Test("receive deleteServer: if servers, call coordinator showActionSheet, stops if result is nil")
+    @Test("receive deleteServer: calls coordinator showActionSheet, stops if result is nil")
     func receiveDeleteServerNil() async {
         persistence.servers = [ServerInfo(scheme: "http", host: "h", port: 1, username: "u", password: "p", version: "v")]
         await subject.receive(.deleteServer)
@@ -59,6 +57,8 @@ struct PingProcessorTests {
         #expect(coordinator.options == ["u@h:1"])
         #expect(!persistence.methodsCalled.contains("save(servers:)"))
         #expect(!persistence.methodsCalled.contains("save(currentFolder:suppressName:)"))
+        #expect(enabler.methodsCalled == [])
+        #expect(presenter.statesPresented.isEmpty)
     }
 
     @Test("receive deleteServer: if servers, call coordinator showActionSheet, deletes given server from servers list")
@@ -78,33 +78,44 @@ struct PingProcessorTests {
         ])
     }
 
-    @Test("receive deleteServer: if deletes first server, disables pick folder button, set current folder to nil")
-    func receiveDeleteServerDeletedFirst() async {
+    @Test(
+        "receive deleteServer: if deletes first server, empties state folders, sets current folder to nil",
+        arguments: [true, false]
+    )
+    func receiveDeleteServerDeletedFirst(enable: Bool) async {
+        enabler.boolToReturn = enable
         persistence.currentFolder = .init(id: 1, name: "Ho")
-        subject.state.enablePickFolderButton = true
         persistence.servers = [
             ServerInfo(scheme: "http", host: "h", port: 1, username: "u", password: "p", version: "v"),
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
         ]
         coordinator.optionToReturn = "u@h:1"
+        subject.state.folders = [.init(id: 1, name: "ho")]
         await subject.receive(.deleteServer)
-        #expect(presenter.statePresented?.enablePickFolderButton == false)
+        #expect(presenter.statePresented?.folders == [])
+        #expect(enabler.methodsCalled == ["enablePickDeleteServer()"])
+        #expect(presenter.statePresented?.enablePickDeleteServerButton == enable)
         #expect(persistence.methodsCalled.contains("save(currentFolder:suppressName:)"))
         #expect(persistence.currentFolder == nil)
     }
 
-    @Test("receive deleteServer: if deletes non-first server, doesn't disable pick folder button, doesn't change current folder")
-    func receiveDeleteServerDeletedNonFirst() async {
+    @Test(
+        "receive deleteServer: if deletes non-first server, doesn't empty state folders or change current folder",
+        arguments: [true, false]
+    )
+    func receiveDeleteServerDeletedNonFirst(enable: Bool) async {
+        enabler.boolToReturn = enable
         persistence.currentFolder = .init(id: 1, name: "Ho")
-        subject.state.enablePickFolderButton = true
         persistence.servers = [
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
             ServerInfo(scheme: "http", host: "h", port: 1, username: "u", password: "p", version: "v"),
         ]
         coordinator.optionToReturn = "u@h:1"
+        subject.state.folders = [.init(id: 1, name: "ho")]
         await subject.receive(.deleteServer)
-        #expect(subject.state.enablePickFolderButton == true)
-        #expect(presenter.statePresented == nil)
+        #expect(presenter.statePresented?.folders == [.init(id: 1, name: "ho")])
+        #expect(enabler.methodsCalled == ["enablePickDeleteServer()"])
+        #expect(presenter.statePresented?.enablePickDeleteServerButton == enable)
         #expect(!persistence.methodsCalled.contains("save(currentFolder:suppressName:)"))
         #expect(persistence.currentFolder == .init(id: 1, name: "Ho"))
     }
@@ -308,24 +319,28 @@ struct PingProcessorTests {
 
     @Test(
         "receive doPing: with no issues call networker getUser, barfs if user cannot stream and download",
-        arguments: [true, false]
+        arguments: [true, false], [true, false]
     )
-    func receiveDoPingGetUserNoDownload(allow: Bool) async {
+    func receiveDoPingGetUserNoDownload(allow: Bool, enable: Bool) async {
         persistence.servers = [
             ServerInfo(scheme: "http", host: "h", port: 1, username: "u", password: "p", version: "v"),
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
         ]
         requestMaker.user = .init(adminRole: true, scrobblingEnabled: false, downloadRole: false, streamRole: true, jukeboxRole: true)
         allower.boolToReturn = allow
+        enabler.boolToReturn = enable
         await subject.receive(.doPing())
         #expect(presenter.statePresented?.status == .failure(message: "User needs stream and download privileges."))
         #expect(presenter.statesPresented.dropFirst(1).allSatisfy { $0.showOfflineModeButton == allow })
         #expect(coordinator.methodsCalled.isEmpty)
         requestMaker.user = .init(adminRole: true, scrobblingEnabled: false, downloadRole: true, streamRole: false, jukeboxRole: true)
         presenter.statesPresented = []
+        enabler.methodsCalled = []
         await subject.receive(.doPing())
         #expect(presenter.statePresented?.status == .failure(message: "User needs stream and download privileges."))
         #expect(presenter.statesPresented.dropFirst(1).allSatisfy { $0.showOfflineModeButton == allow })
+        #expect(enabler.methodsCalled == ["enablePickDeleteServer()"])
+        #expect(presenter.statesPresented.last?.enablePickDeleteServerButton == enable)
         #expect(coordinator.methodsCalled.isEmpty)
     }
 
@@ -346,32 +361,36 @@ struct PingProcessorTests {
         #expect(requestMaker.methodsCalled[2] == "getFolders()")
         #expect(presenter.statePresented?.status == .success)
         #expect(presenter.statesPresented.dropFirst(1).allSatisfy { $0.showOfflineModeButton == allow })
+        #expect(enabler.methodsCalled.isEmpty)
         #expect(coordinator.methodsCalled[0] == "showAlbums()")
     }
 
     @Test(
         "receive doPing: with current server calls networker ping, sets state status to .failure and message if throw NetworkerError",
-        arguments: [true, false]
+        arguments: [true, false], [true, false]
     )
-    func receiveDoPingFailure(allow: Bool) async {
+    func receiveDoPingFailure(allow: Bool, enable: Bool) async {
         persistence.servers = [
             ServerInfo(scheme: "http", host: "h", port: 1, username: "u", password: "p", version: "v"),
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
         ]
         requestMaker.pingError = NetworkerError.message("test")
         allower.boolToReturn = allow
+        enabler.boolToReturn = enable
         await subject.receive(.doPing())
         #expect(requestMaker.methodsCalled == ["ping()"])
         #expect(presenter.statePresented?.status == .failure(message: "test"))
         #expect(presenter.statesPresented.dropFirst(1).allSatisfy { $0.showOfflineModeButton == allow })
+        #expect(enabler.methodsCalled == ["enablePickDeleteServer()"])
+        #expect(presenter.statesPresented.last?.enablePickDeleteServerButton == enable)
         #expect(coordinator.methodsCalled.isEmpty)
     }
 
     @Test(
         "receive doPing: with current server calls networker ping, sets state status to .failure and localized description if throw other error",
-        arguments: [true, false]
+        arguments: [true, false], [true, false]
     )
-    func receiveDoPingFailure2(allow: Bool) async {
+    func receiveDoPingFailure2(allow: Bool, enable: Bool) async {
         nonisolated
         class MyError: NSError, @unchecked Sendable {
             override var localizedDescription: String { "oops" }
@@ -381,11 +400,14 @@ struct PingProcessorTests {
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
         ]
         allower.boolToReturn = allow
+        enabler.boolToReturn = enable
         requestMaker.pingError = MyError(domain: "domain", code: 0)
         await subject.receive(.doPing())
         #expect(requestMaker.methodsCalled == ["ping()"])
         #expect(presenter.statePresented?.status == .failure(message: "oops"))
         #expect(presenter.statesPresented.dropFirst(1).allSatisfy { $0.showOfflineModeButton == allow })
+        #expect(enabler.methodsCalled == ["enablePickDeleteServer()"])
+        #expect(presenter.statesPresented.last?.enablePickDeleteServerButton == enable)
         #expect(coordinator.methodsCalled.isEmpty)
     }
 
@@ -469,17 +491,7 @@ struct PingProcessorTests {
         #expect(cycler.thingsReceived == [.doPing(2)])
     }
 
-    @Test("receive pickServer: if no servers, calls showAlert and stops", .mockCache)
-    func pickServerNoServer() async throws {
-        await subject.receive(.pickServer)
-        #expect(coordinator.methodsCalled == ["showAlert(title:message:)"])
-        #expect(coordinator.title == "No server to choose.")
-        #expect(coordinator.message == "Tap Enter Server Info if you want to add a server.")
-        let mockCache = try #require(services.cache as? MockCache)
-        #expect(mockCache.methodsCalled.isEmpty)
-    }
-
-    @Test("receive pickServer: if servers, calls showActionSheet, if nil response, stops", .mockCache)
+    @Test("receive pickServer: calls showActionSheet, if nil response, stops", .mockCache)
     func pickServerNoChoice() async throws {
         persistence.servers = [
             ServerInfo(scheme: "http", host: "h", port: 1, username: "u", password: "p", version: "v"),
@@ -494,7 +506,7 @@ struct PingProcessorTests {
         #expect(mockCache.methodsCalled.isEmpty)
     }
 
-    @Test("receive pickServer: if servers, calls showActionSheet, if one is chosen, brings it to front, saves, sets current server, clears playlist and downloads, calls doPing", .mockCache)
+    @Test("receive pickServer: calls showActionSheet, if one is chosen, brings it to front, saves, sets current server, clears playlist and downloads, calls doPing", .mockCache)
     func pickServer() async throws {
         persistence.currentFolder = .init(id: 100, name: "Ho")
         persistence.servers = [
@@ -523,7 +535,7 @@ struct PingProcessorTests {
         #expect(cycler.thingsReceived == [.doPing()])
     }
 
-    @Test("receive pickServer: if servers, calls showActionSheet, if current one is chosen, no save, no set, no clear playlist, no clear downloads, calls doPing", .mockCache)
+    @Test("receive pickServer: calls showActionSheet, if current one is chosen, no save, no set, no clear playlist, no clear downloads, calls doPing", .mockCache)
     func pickServerSameAsCurrentServer() async throws {
         persistence.currentFolder = .init(id: 100, name: "Ho")
         persistence.currentFolderId = 100

@@ -14,12 +14,12 @@ final class ArtistsViewController: UITableViewController, ReceiverPresenter {
 
     let activity = UIActivityIndicatorView(style: .large).applying { activity in
         activity.color = .label
-        activity.backgroundColor = UIColor(dynamicProvider: { traits in
+        activity.backgroundColor = UIColor { traits in
             switch traits.userInterfaceStyle {
             case .light: UIColor.label.resolvedColor(with: .init(userInterfaceStyle: .dark))
             default: UIColor.label.resolvedColor(with: .init(userInterfaceStyle: .light))
             }
-        })
+        }
         activity.translatesAutoresizingMaskIntoConstraints = false
         activity.widthAnchor.constraint(equalToConstant: 100).isActive = true
         activity.heightAnchor.constraint(equalToConstant: 100).isActive = true
@@ -34,10 +34,18 @@ final class ArtistsViewController: UITableViewController, ReceiverPresenter {
         activity.centerXAnchor.constraint(equalTo: tableView.frameLayoutGuide.centerXAnchor).isActive = true
         activity.centerYAnchor.constraint(equalTo: tableView.frameLayoutGuide.centerYAnchor).isActive = true
         searchConfigurator.configure(viewController: self, updater: dataSourceDelegate)
-        let itemRight = UIBarButtonItem(title: nil, image: UIImage(systemName: "list.bullet"), target: self, action: #selector(showPlaylist))
+        let itemRight = UIBarButtonItem(
+            title: nil,
+            image: UIImage(systemName: "list.bullet"),
+            target: self,
+            action: #selector(showPlaylist)
+        )
         navigationItem.rightBarButtonItem = itemRight
         let menu = UIMenu() // real menu will be provided by `present`
-        let itemLeft = UIBarButtonItem(image: UIImage(systemName: "arrow.trianglehead.turn.up.right.circle"), menu: menu)
+        let itemLeft = UIBarButtonItem(
+            image: UIImage(systemName: "arrow.trianglehead.turn.up.right.circle"),
+            menu: menu
+        )
         navigationItem.leftBarButtonItem = itemLeft
         tableView.estimatedRowHeight = 40
         tableView.sectionIndexColor = .systemRed
@@ -150,7 +158,7 @@ final class ArtistsViewController: UITableViewController, ReceiverPresenter {
         }
     }
 
-    isolated
+    @MainActor
     deinit {
         unlessTesting {
             logger.info("farewell from artists")

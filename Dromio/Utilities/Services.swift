@@ -18,7 +18,10 @@ final class Services {
     var networker: any NetworkerType = Networker()
     var nowPlayingInfo: any NowPlayingInfoType = NowPlayingInfo()
     var persistence: any PersistenceType = Persistence()
-    var player: any PlayerType = Player()
+    var player: any PlayerType = {
+        AVQueuePlayer.isObservationEnabled = true // ensure switched on _before_ creating player
+        return Player()
+    }()
     var requestMaker: any RequestMakerType = RequestMaker()
     var responseValidator: any ResponseValidatorType = ResponseValidator()
     var sceneSizeRestrictor: any SceneSizeRestrictorType = SceneSizeRestrictor()

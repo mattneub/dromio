@@ -41,13 +41,13 @@ final class MockQueuePlayer: QueuePlayerType {
         return time
     }
 
-    func addPeriodicTimeObserver(forInterval interval: CMTime, queue: dispatch_queue_t?, using block: @escaping @Sendable (CMTime) -> Void) -> Any {
-        methodsCalled.append(#function)
-    }
-
-    func removeTimeObserver(_ observer: Any) {
-        methodsCalled.append(#function)
-    }
+//    func addPeriodicTimeObserver(forInterval interval: CMTime, queue: dispatch_queue_t?, using block: @escaping @Sendable (CMTime) -> Void) -> Any {
+//        methodsCalled.append(#function)
+//    }
+//
+//    func removeTimeObserver(_ observer: Any) {
+//        methodsCalled.append(#function)
+//    }
 
     func seek(
         to time: CMTime,

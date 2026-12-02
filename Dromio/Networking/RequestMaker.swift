@@ -25,7 +25,7 @@ extension RequestMakerType {
     }
 }
 
-/// Class that makes constructs and sends requests to the server. If you want to talk to the server,
+/// Class that constructs and sends requests to the server. If you want to talk to the server,
 /// this is the class you turn to. Other types such as URLMaker, Networker, and ResponseValidator are separated
 /// from and subservient to this class, and are expressed as separate services, partly for clarity
 /// of factoring and partly because it makes everything sooooo much more testable.

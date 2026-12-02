@@ -2,7 +2,7 @@ import Foundation
 
 /// Type of the array element of the `song` property of the SubsonicAlbum.
 /// Serves as data for the actual app.
-struct SubsonicSong: Codable, Equatable, Sendable {
+struct SubsonicSong: Codable, Equatable {
     let id: String
     let title: String
     let album: String?
@@ -38,7 +38,7 @@ struct SubsonicSong: Codable, Equatable, Sendable {
 }
 
 /// Type of the SubsonicSong `contributors` array element.
-struct Contributor: Codable, Equatable, Sendable {
+struct Contributor: Codable, Equatable {
     let role: String
     let artist: SubsonicArtist // just name and id
 }
