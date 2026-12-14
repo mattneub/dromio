@@ -1,12 +1,12 @@
 @testable import Dromio
 import Foundation
 
-final class MockPingOfflineAllower: PingOfflineAllowerType {
-    var boolToReturn = false
+final class MockOfflineAllower: OfflineAllowerType {
+    var listToReturn = [(URL, SubsonicSong)]()
     var methodsCalled = [String]()
 
-    func canShowOfflineModeButton() async -> Bool {
+    func offlineSongs() async -> [(URL, SubsonicSong)] {
         methodsCalled.append(#function)
-        return boolToReturn
+        return listToReturn
     }
 }

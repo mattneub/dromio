@@ -13,7 +13,7 @@ struct PingProcessorTests {
     let currentPlaylist = MockPlaylist()
     let haptic = MockHaptic()
     let player = MockPlayer()
-    let allower = MockPingOfflineAllower()
+    let allower = MockOfflineAllower()
     let enabler = MockPingPickDeleteServerEnabler()
 
     init() {
@@ -24,11 +24,11 @@ struct PingProcessorTests {
         services.download = download
         services.haptic = haptic
         services.player = player
+        services.offlineAllower = allower
         subject.presenter = presenter
         subject.coordinator = coordinator
         requestMaker.user = .init(adminRole: true, scrobblingEnabled: false, downloadRole: true, streamRole: true, jukeboxRole: true)
         subject.cycler = MockCycler(processor: subject)
-        subject.offlineAllower = allower
         subject.pickDeleteServerEnabler = enabler
     }
 
@@ -37,11 +37,12 @@ struct PingProcessorTests {
         arguments: [true, false], [true, false]
     )
     func receiveChoices(allow: Bool, enable: Bool) async {
-        allower.boolToReturn = allow
+        let song = SubsonicSong(id: "id", title: "title", album: nil, artist: nil, displayComposer: nil, track: nil, year: nil, albumId: nil, suffix: nil, duration: nil, contributors: nil)
+        allower.listToReturn = allow ? [(URL(string: "yoho")!, song)] : []
         enabler.boolToReturn = enable
         await subject.receive(.choices)
         #expect(presenter.statePresented?.status == .choices)
-        #expect(allower.methodsCalled == ["canShowOfflineModeButton()"])
+        #expect(allower.methodsCalled == ["offlineSongs()"])
         #expect(presenter.statePresented?.showOfflineModeButton == allow)
         #expect(enabler.methodsCalled == ["enablePickDeleteServer()"])
         #expect(presenter.statePresented?.enablePickDeleteServerButton == enable)
@@ -125,7 +126,7 @@ struct PingProcessorTests {
         arguments: [true, false]
     )
     func receiveDoPingNilCurrentServer(allow: Bool) async {
-        allower.boolToReturn = allow
+        // allower.boolToReturn = allow
         await subject.receive(.doPing())
         #expect(presenter.statesPresented.first?.status == .empty)
         #expect(presenter.statesPresented.first?.showOfflineModeButton == false) // regardless of allower
@@ -138,7 +139,7 @@ struct PingProcessorTests {
         arguments: [true, false]
     )
     func receiveDoPingNilCurrentServerNoStored(allow: Bool) async {
-        allower.boolToReturn = allow
+        // allower.boolToReturn = allow
         await subject.receive(.doPing())
         #expect(presenter.statesPresented.first?.status == .empty)
         #expect(presenter.statesPresented.first?.showOfflineModeButton == false) // regardless of allower
@@ -166,7 +167,8 @@ struct PingProcessorTests {
             ServerInfo(scheme: "http", host: "h", port: 1, username: "u", password: "p", version: "v"),
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
         ]
-        allower.boolToReturn = allow
+        let song = SubsonicSong(id: "id", title: "title", album: nil, artist: nil, displayComposer: nil, track: nil, year: nil, albumId: nil, suffix: nil, duration: nil, contributors: nil)
+        allower.listToReturn = allow ? [(URL(string: "yoho")!, song)] : []
         await subject.receive(.doPing())
         #expect(requestMaker.methodsCalled[0] == "ping()")
         #expect(presenter.statesPresented[1].status == .unknown)
@@ -327,7 +329,8 @@ struct PingProcessorTests {
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
         ]
         requestMaker.user = .init(adminRole: true, scrobblingEnabled: false, downloadRole: false, streamRole: true, jukeboxRole: true)
-        allower.boolToReturn = allow
+        let song = SubsonicSong(id: "id", title: "title", album: nil, artist: nil, displayComposer: nil, track: nil, year: nil, albumId: nil, suffix: nil, duration: nil, contributors: nil)
+        allower.listToReturn = allow ? [(URL(string: "yoho")!, song)] : []
         enabler.boolToReturn = enable
         await subject.receive(.doPing())
         #expect(presenter.statePresented?.status == .failure(message: "User needs stream and download privileges."))
@@ -354,7 +357,8 @@ struct PingProcessorTests {
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
         ]
         requestMaker.pingError = nil
-        allower.boolToReturn = allow
+        let song = SubsonicSong(id: "id", title: "title", album: nil, artist: nil, displayComposer: nil, track: nil, year: nil, albumId: nil, suffix: nil, duration: nil, contributors: nil)
+        allower.listToReturn = allow ? [(URL(string: "yoho")!, song)] : []
         await subject.receive(.doPing())
         #expect(requestMaker.methodsCalled[0] == "ping()")
         #expect(requestMaker.methodsCalled[1] == "getUser()")
@@ -375,7 +379,8 @@ struct PingProcessorTests {
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
         ]
         requestMaker.pingError = NetworkerError.message("test")
-        allower.boolToReturn = allow
+        let song = SubsonicSong(id: "id", title: "title", album: nil, artist: nil, displayComposer: nil, track: nil, year: nil, albumId: nil, suffix: nil, duration: nil, contributors: nil)
+        allower.listToReturn = allow ? [(URL(string: "yoho")!, song)] : []
         enabler.boolToReturn = enable
         await subject.receive(.doPing())
         #expect(requestMaker.methodsCalled == ["ping()"])
@@ -399,7 +404,8 @@ struct PingProcessorTests {
             ServerInfo(scheme: "http", host: "h", port: 1, username: "u", password: "p", version: "v"),
             ServerInfo(scheme: "http", host: "hh", port: 1, username: "uu", password: "p", version: "v"),
         ]
-        allower.boolToReturn = allow
+        let song = SubsonicSong(id: "id", title: "title", album: nil, artist: nil, displayComposer: nil, track: nil, year: nil, albumId: nil, suffix: nil, duration: nil, contributors: nil)
+        allower.listToReturn = allow ? [(URL(string: "yoho")!, song)] : []
         enabler.boolToReturn = enable
         requestMaker.pingError = MyError(domain: "domain", code: 0)
         await subject.receive(.doPing())

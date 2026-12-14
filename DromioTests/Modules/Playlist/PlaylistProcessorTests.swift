@@ -14,6 +14,7 @@ struct PlaylistProcessorTests {
     let download = MockDownload()
     let networker = MockNetworker()
     let persistence = MockPersistence()
+    let allower = MockOfflineAllower()
 
     init() {
         subject.presenter = presenter
@@ -25,6 +26,7 @@ struct PlaylistProcessorTests {
         services.download = download
         services.networker = networker
         services.persistence = persistence
+        services.offlineAllower = allower
     }
 
     @Test("receive clear: tells the current playlist, player, and download to clear, sets the state, call popPlaylist")
@@ -338,7 +340,7 @@ struct PlaylistProcessorTests {
         )
     }
 
-    @Test("receive delete: if offline mode, filters out undownloaded songs, marks remaining songs downloaded")
+    @Test("receive delete: if offline mode, gets songs from offline allower and marks all as downloaded")
     func receiveDeleteOfflineMode() async {
         subject.state.songs = [SubsonicSong(
             id: "3",
@@ -353,9 +355,7 @@ struct PlaylistProcessorTests {
             duration: nil,
             contributors: nil
         )]
-        download.bools["1"] = true
-        download.bools["2"] = false
-        playlist.list = [.init(
+        let allowed: [SubsonicSong] = [.init(
             id: "1",
             title: "Title",
             album: "Album",
@@ -380,24 +380,15 @@ struct PlaylistProcessorTests {
             duration: nil,
             contributors: nil
         )]
+        allower.listToReturn = allowed.map { (URL(string: "yoho")!, $0) }
         subject.state.offlineMode = true
         await subject.receive(.delete(0))
-        #expect(
-            presenter.statePresented?.songs == [.init(
-                id: "1",
-                title: "Title",
-                album: "Album",
-                artist: "Artist",
-                displayComposer: "Me",
-                track: 1,
-                year: 1970,
-                albumId: "2",
-                suffix: nil,
-                duration: nil,
-                contributors: nil,
-                downloaded: true
-            )]
-        )
+        let expected = allowed.map {
+            var song = $0
+            song.downloaded = true
+            return song
+        }
+        #expect(presenter.statePresented?.songs == expected)
     }
 
     @Test("receive editButton: clears player, toggle state editMode; if turned editMode off, presents twice")
@@ -662,9 +653,7 @@ struct PlaylistProcessorTests {
 
     @Test("receive initialData: if offline mode, filters out undownloaded songs, marks remaining songs downloaded")
     func receiveInitialDataOfflineMode() async {
-        download.bools["1"] = true
-        download.bools["2"] = false
-        playlist.list = [.init(
+        let allowed: [SubsonicSong] = [.init(
             id: "1",
             title: "Title",
             album: "Album",
@@ -689,24 +678,15 @@ struct PlaylistProcessorTests {
             duration: nil,
             contributors: nil
         )]
+        allower.listToReturn = allowed.map { (URL(string: "yoho")!, $0) }
         subject.state.offlineMode = true
         await subject.receive(.initialData)
-        #expect(
-            presenter.statesPresented.first?.songs == [.init(
-                id: "1",
-                title: "Title",
-                album: "Album",
-                artist: "Artist",
-                displayComposer: "Me",
-                track: 1,
-                year: 1970,
-                albumId: "2",
-                suffix: nil,
-                duration: nil,
-                contributors: nil,
-                downloaded: true
-            )]
-        )
+        let expected = allowed.map {
+            var song = $0
+            song.downloaded = true
+            return song
+        }
+        #expect(presenter.statesPresented.first?.songs == expected)
         #expect(playlist.methodsCalled.contains("setList(_:)"))
         #expect(playlist.list == subject.state.songs) // still in sync
     }

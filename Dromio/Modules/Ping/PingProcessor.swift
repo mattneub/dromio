@@ -15,10 +15,6 @@ final class PingProcessor: Processor {
     /// Cycler, so that we can dispatch actions to ourself and test that we did so.
     lazy var cycler: Cycler = Cycler(processor: self)
 
-    /// Object containing logic for whether offline mode is allowed. It's a var so we can
-    /// slot in a mock here for testing.
-    var offlineAllower: any PingOfflineAllowerType = PingOfflineAllower()
-
     /// Object containing logic for whether pick/delete server is possible. It's a var so we can
     /// slot in a mock here for testing.
     var pickDeleteServerEnabler: any PingPickDeleteServerEnablerType = PingPickDeleteServerEnabler()
@@ -26,7 +22,7 @@ final class PingProcessor: Processor {
     func receive(_ action: PingAction) async {
         switch action {
         case .choices:
-            state.showOfflineModeButton = await offlineAllower.canShowOfflineModeButton()
+            state.showOfflineModeButton = await !services.offlineAllower.offlineSongs().isEmpty
             state.enablePickDeleteServerButton = pickDeleteServerEnabler.enablePickDeleteServer() // probably otiose
             state.status = .choices
             await presenter?.present(state)
@@ -65,7 +61,7 @@ final class PingProcessor: Processor {
                 }
                 services.urlMaker.currentServerInfo = server
             }
-            await state.showOfflineModeButton = offlineAllower.canShowOfflineModeButton()
+            state.showOfflineModeButton = await !services.offlineAllower.offlineSongs().isEmpty
             state.status = .unknown
             await presenter?.present(state)
             await Task.yield()

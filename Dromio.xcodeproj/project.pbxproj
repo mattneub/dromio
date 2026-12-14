@@ -10,6 +10,8 @@
 		3F6804C12EFED324001E57E5 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 3F6804C02EFED324001E57E5 /* AppIcon.icon */; };
 		3FCBDC492EF8C69200B62B52 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 3FCBDC482EF8C69200B62B52 /* SnapshotTesting */; };
 		3FCBDC4C2EF8C6B500B62B52 /* WaitWhile in Frameworks */ = {isa = PBXBuildFile; productRef = 3FCBDC4B2EF8C6B500B62B52 /* WaitWhile */; };
+		3FF6B9A330D03D7E003D2980 /* AsyncAlgorithms in Frameworks */ = {isa = PBXBuildFile; productRef = 3FF6B9A230D03D7E003D2980 /* AsyncAlgorithms */; };
+		3FF6B9A530D03D7E003D2980 /* AsyncStreaming in Frameworks */ = {isa = PBXBuildFile; productRef = 3FF6B9A430D03D7E003D2980 /* AsyncStreaming */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -69,6 +71,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3FF6B9A530D03D7E003D2980 /* AsyncStreaming in Frameworks */,
+				3FF6B9A330D03D7E003D2980 /* AsyncAlgorithms in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -140,6 +144,8 @@
 			);
 			name = Dromio;
 			packageProductDependencies = (
+				3FF6B9A230D03D7E003D2980 /* AsyncAlgorithms */,
+				3FF6B9A430D03D7E003D2980 /* AsyncStreaming */,
 			);
 			productName = Dromio;
 			productReference = 3F8BE7892D62A3BE009A9DD1 /* Dromio.app */;
@@ -177,6 +183,7 @@
 			packageReferences = (
 				3FCBDC472EF8C69200B62B52 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
 				3FCBDC4A2EF8C6B500B62B52 /* XCRemoteSwiftPackageReference "WaitWhile" */,
+				3FF6B9A130D03D7E003D2980 /* XCRemoteSwiftPackageReference "swift-async-algorithms" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 3F8BE78A2D62A3BE009A9DD1 /* Products */;
@@ -531,6 +538,14 @@
 				kind = branch;
 			};
 		};
+		3FF6B9A130D03D7E003D2980 /* XCRemoteSwiftPackageReference "swift-async-algorithms" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-async-algorithms.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.1.7;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -543,6 +558,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 3FCBDC4A2EF8C6B500B62B52 /* XCRemoteSwiftPackageReference "WaitWhile" */;
 			productName = WaitWhile;
+		};
+		3FF6B9A230D03D7E003D2980 /* AsyncAlgorithms */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3FF6B9A130D03D7E003D2980 /* XCRemoteSwiftPackageReference "swift-async-algorithms" */;
+			productName = AsyncAlgorithms;
+		};
+		3FF6B9A430D03D7E003D2980 /* AsyncStreaming */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3FF6B9A130D03D7E003D2980 /* XCRemoteSwiftPackageReference "swift-async-algorithms" */;
+			productName = AsyncStreaming;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

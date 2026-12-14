@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import AsyncAlgorithms
 
 /// Processor containing logic for the PlaylistViewController.
 final class PlaylistProcessor: Processor {
@@ -220,43 +221,38 @@ final class PlaylistProcessor: Processor {
     /// Called by `checkForResumability` in `.initialData` and also directly by `.resume`.
     /// Does not throw; an error simply returns `false`.
     private func checkAllSongsDownloaded(songs: [SubsonicSong]) async -> Bool {
-        do {
-            let sequence = SimpleAsyncSequence(array: songs)
-            let downloadedSongs = sequence.filter {
-                await services.download.isDownloaded(song: $0)
+        // couldn't get `allSatisfy` to work here, so unrolled it
+        for await song in songs.async {
+            if await !services.download.isDownloaded(song: song) {
+                return false
             }
-            let downloadedSongsArray = try await downloadedSongs.array()
-            return downloadedSongsArray.count == songs.count
-        } catch {
-            return false
         }
+        return true
     }
 
     /// Set `state.songs` based on the current playlist and what has been downloaded. This method
     /// promises not to generate any presentation of the state to the presenter; if the caller wants
     /// to present after calling this method, that is up to the caller.
     private func configureSongs() async throws {
-        let sequence = SimpleAsyncSequence(array: services.currentPlaylist.list)
         var songs = [SubsonicSong]()
         if state.offlineMode {
-            // in offline mode, _filter out_ those that songs are not downloaded, and mark
-            // as downloaded _all_ that remain
-            let result = sequence.filter {
-                await services.download.isDownloaded(song: $0)
-            }.map {
-                var song = $0
-                song.downloaded = true
-                return song
-            }
-            songs = try await result.array()
+            // in offline mode, use only downloaded songs and mark them all downloaded
+            let offlineSongs = await services.offlineAllower.offlineSongs()
+                .map { $0.1 }
+                .map {
+                    var song = $0
+                    song.downloaded = true
+                    return song
+                }
+            songs = offlineSongs
         } else {
             // in normal mode, use _all_ the songs. and mark as downloaded only those that _are_ downloaded
-            let result = SimpleAsyncSequence(array: services.currentPlaylist.list).map {
+            let allSongs = services.currentPlaylist.list.async.map {
                 var song = $0
                 song.downloaded = await services.download.isDownloaded(song: song)
                 return song
             }
-            songs = try await result.array()
+            songs = await Array(allSongs)
         }
         state.songs = songs
         // no presentation took place during this method! it is up to the caller to present

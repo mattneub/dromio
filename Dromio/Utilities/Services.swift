@@ -17,6 +17,7 @@ final class Services {
     var haptic: any HapticType = Haptic()
     var networker: any NetworkerType = Networker()
     var nowPlayingInfo: any NowPlayingInfoType = NowPlayingInfo()
+    var offlineAllower: any OfflineAllowerType = OfflineAllower()
     var persistence: any PersistenceType = Persistence()
     var player: any PlayerType = {
         AVQueuePlayer.isObservationEnabled = true // ensure switched on _before_ creating player
