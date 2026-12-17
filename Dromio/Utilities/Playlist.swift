@@ -30,6 +30,7 @@ final class Playlist: PlaylistType {
         }
         set {
             try? services.persistence.saveCurrentPlaylist(songList: newValue)
+            NotificationCenter.default.post(name: .currentPlaylistChanged, object: nil)
         }
     }
     
@@ -74,4 +75,8 @@ final class Playlist: PlaylistType {
     func clear() {
         list.removeAll()
     }
+}
+
+extension Notification.Name {
+    static let currentPlaylistChanged: Self = .init("currentPlaylistChanged")
 }

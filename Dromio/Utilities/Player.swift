@@ -2,6 +2,7 @@ import UIKit
 import AVFoundation
 import MediaPlayer
 import os.log
+import NowPlaying
 
 /// Protocol expressing the public face of our Player class.
 protocol PlayerType: Observable, Sendable {
@@ -29,7 +30,17 @@ extension PlayerType {
 /// in the remove command center, and it must update the now playing info center and manage
 /// the audio session. In addition, it publishes updates on what the player is doing, so that
 /// other parts of the app can subscribe and stay apprised of what is happening.
-@Observable final class Player: NSObject, PlayerType, PlayerTrampolineTargetType {
+@Observable
+final class Player: NSObject, PlayerType, PlayerTrampolineTargetType, @MainActor MediaSessionRepresentable {
+
+    let id: String
+
+    var content: any MediaContentRepresentable? // MusicContent
+
+    var playbackSnapshot: MediaPlaybackSnapshot? // playing state should include rate!
+
+    var commands: [MediaCommand]
+
     /// The _real_ player. Set in the initializer.
     let player: any QueuePlayerType
 
@@ -86,6 +97,13 @@ extension PlayerType {
         self.commandCenterProvider = commandCenterProvider
         self.trampoline = trampoline
         self.audioSessionActor = audioSessionActor
+        self.id = "DromioPlayer"
+        self.commands = [
+            .play {},
+            .pause {},
+            .skipForward(preferredIntervals: [30]) { interval in },
+            .skipBackward(preferredIntervals: [30]) { interval in },
+        ]
         super.init()
         // finishing configuring the trampoline
         trampoline.player = self

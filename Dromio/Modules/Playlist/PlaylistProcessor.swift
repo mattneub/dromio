@@ -265,6 +265,7 @@ final class PlaylistProcessor: Processor {
             if !state.songs[index].downloaded { // do not present unnecessarily
                 state.songs[index].downloaded = true
                 await presenter?.present(state)
+                NotificationCenter.default.post(name: .currentPlaylistChanged, object: nil)
             }
         }
     }
