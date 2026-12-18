@@ -15,8 +15,9 @@ final class Services {
     var currentPlaylist: any PlaylistType = Playlist()
     var download: any DownloadType = Download()
     var haptic: any HapticType = Haptic()
+    var mediaSessionManager: any MediaSessionManagerType = MediaSessionManager()
+    var mediaSessionProvider: MediaSessionProvider = MediaSessionProvider()
     var networker: any NetworkerType = Networker()
-    var nowPlayingInfo: any NowPlayingInfoType = NowPlayingInfo()
     var offlineAllower: any OfflineAllowerType = OfflineAllower()
     var persistence: any PersistenceType = Persistence()
     var player: any PlayerType = {

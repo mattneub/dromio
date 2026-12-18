@@ -1,4 +1,5 @@
 import Foundation
+import NowPlaying
 
 /// Type of the array element of the `song` property of the SubsonicAlbum.
 /// Serves as data for the actual app.
@@ -35,6 +36,21 @@ struct SubsonicSong: Codable, Equatable {
     /// Purely so test actor can get at this property.
     nonisolated
     var myId: String { self.id }
+}
+
+/// Derive a MusicContent struct from a song. This is a tremendous convenience for the Player.
+extension SubsonicSong {
+    var content: MusicContent {
+        .init(
+            id: id,
+            songTitle: title,
+            artistName: artist ?? "",
+            albumName: album ?? "",
+            type: .audio,
+            duration: .finite(duration ?? 0),
+            artwork: nil
+        )
+    }
 }
 
 /// Type of the SubsonicSong `contributors` array element.

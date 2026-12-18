@@ -1,8 +1,7 @@
 @testable import Dromio
 import Foundation
-import MediaPlayer
 
-final class MockPlayerTrampolineTarget: PlayerTrampolineTargetType {
+final class MockMediaSessionManagerPlayer: MediaSessionManagerPlayerType {
     var methodsCalled = [String]()
     var updateOnly: Bool?
     var interval: TimeInterval?

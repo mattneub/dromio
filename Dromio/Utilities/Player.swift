@@ -1,6 +1,5 @@
 import UIKit
 import AVFoundation
-import MediaPlayer
 import os.log
 import NowPlaying
 
@@ -31,27 +30,9 @@ extension PlayerType {
 /// the audio session. In addition, it publishes updates on what the player is doing, so that
 /// other parts of the app can subscribe and stay apprised of what is happening.
 @Observable
-final class Player: NSObject, PlayerType, PlayerTrampolineTargetType, @MainActor MediaSessionRepresentable {
-
-    let id: String
-
-    var content: any MediaContentRepresentable? // MusicContent
-
-    var playbackSnapshot: MediaPlaybackSnapshot? // playing state should include rate!
-
-    var commands: [MediaCommand]
-
+final class Player: NSObject, PlayerType, MediaSessionManagerPlayerType {
     /// The _real_ player. Set in the initializer.
     let player: any QueuePlayerType
-
-    /// Function that obtains a reference to the remote command center. In this way we can be
-    /// handed this function on initialization by the app or (with a mock) by the tests,
-    /// without keeping a reference to the command center itself.
-    let commandCenterProvider: (@Sendable () -> any RemoteCommandCenterType)
-
-    /// Trampoline object that acts as the target of all MPRemoteCommandEvent actions.
-    /// Set in the initializer.
-    let trampoline: any PlayerTrampolineType
 
     /// Actor who talks to the audio session for us. Set in the initializer.
     let audioSessionActor: any AudioSessionActorType
@@ -79,43 +60,19 @@ final class Player: NSObject, PlayerType, PlayerTrampolineTargetType, @MainActor
     /// of a song, we know its title and artist. Well, if a song is in the queue, we have its URL —
     /// and its URL, stripped of its extension, is its id. See `currentSongId`, below.
     var knownSongs = [String: SubsonicSong]()
-
+    
     /// Initializer.
     /// - Parameters:
     ///   - player: A queue player, wrapped in a protocol for testing. By default, this will be
     ///     an AVQueuePlayer, and the app should not override this; only a test should use this parameter.
-    ///   - commandCenterProvider: A function that provides a reference to the command center, wrapped in a
-    ///     protocol for testing. By default, this function return the shared remote command center, and
-    ///     the app should not override this; only a test should use this parameter.
+    ///   - audioSessionActor: Actor that we will use to talk to the audio session in the background.
     init(
         player: any QueuePlayerType = AVQueuePlayer(),
-        commandCenterProvider: @Sendable @escaping () -> any RemoteCommandCenterType = { MPRemoteCommandCenter.shared() },
-        trampoline: any PlayerTrampolineType = PlayerTrampoline(),
         audioSessionActor: any AudioSessionActorType = AudioSessionActor()
     ) {
         self.player = player
-        self.commandCenterProvider = commandCenterProvider
-        self.trampoline = trampoline
         self.audioSessionActor = audioSessionActor
-        self.id = "DromioPlayer"
-        self.commands = [
-            .play {},
-            .pause {},
-            .skipForward(preferredIntervals: [30]) { interval in },
-            .skipBackward(preferredIntervals: [30]) { interval in },
-        ]
         super.init()
-        // finishing configuring the trampoline
-        trampoline.player = self
-        // configure the command center
-        let commandCenter = self.commandCenterProvider()
-        commandCenter.play.addTarget(trampoline, action: #selector(PlayerTrampoline.doPlay(_:)))
-        commandCenter.pause.addTarget(trampoline, action: #selector(PlayerTrampoline.doPause(_:)))
-        commandCenter.skipBack.addTarget(trampoline, action: #selector(PlayerTrampoline.doSkipBack(_:)))
-        commandCenter.skipBack.setInterval(30)
-        commandCenter.skipForward.addTarget(trampoline, action: #selector(PlayerTrampoline.doSkipForward(_:)))
-        commandCenter.skipForward.setInterval(30)
-        commandCenter.changePlaybackPosition.isEnabled = false
         // prepare our various observations
         createObservations()
     }
@@ -125,11 +82,6 @@ final class Player: NSObject, PlayerType, PlayerTrampolineTargetType, @MainActor
         currentItemObservationTask?.cancel()
         rateObservationTask?.cancel()
         resumptionObservationTask?.cancel()
-        let commandCenter = commandCenterProvider()
-        commandCenter.play.removeTarget(nil) // remove all
-        commandCenter.pause.removeTarget(nil) // remove all
-        commandCenter.skipForward.removeTarget(nil) // remove all
-        commandCenter.skipBack.removeTarget(nil) // remove all
     }
 
     /// Called during initialization, to configure our player observations.
@@ -228,7 +180,7 @@ final class Player: NSObject, PlayerType, PlayerTrampolineTargetType, @MainActor
     func play(url: URL, song: SubsonicSong, seconds: Double?) {
         // removePeriodicObservation()
         player.pause()
-        services.nowPlayingInfo.clear()
+        services.mediaSessionManager.disconnect()
         player.removeAllItems()
         player.insert(AVPlayerItem(url: url), after: nil)
         player.actionAtItemEnd = .advance
@@ -278,10 +230,10 @@ final class Player: NSObject, PlayerType, PlayerTrampolineTargetType, @MainActor
         }
         if let song = currentSong {
             if player.rate == 0 {
-                services.nowPlayingInfo.paused(song: song, at: player.currentTime().seconds)
+                await services.mediaSessionManager.paused(song: song, at: player.currentTime().seconds, player: self)
                 playerStatePublisher = .paused(at: player.currentTime().seconds)
             } else {
-                services.nowPlayingInfo.playing(song: song, at: player.currentTime().seconds)
+                await services.mediaSessionManager.playing(song: song, at: player.currentTime().seconds, player: self)
                 playerStatePublisher = .playing
             }
         }
@@ -319,7 +271,7 @@ final class Player: NSObject, PlayerType, PlayerTrampolineTargetType, @MainActor
         player.pause()
         player.removeAllItems()
         knownSongs.removeAll()
-        services.nowPlayingInfo.clear()
+        services.mediaSessionManager.disconnect()
         currentSongIdPublisher = nil
         playerStatePublisher = .empty
         unlessTesting {
